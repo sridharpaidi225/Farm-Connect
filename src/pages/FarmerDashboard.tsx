@@ -1,15 +1,16 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVehicles } from '@/hooks/useVehicles';
 import { Vehicle } from '@/types/vehicle';
 import { Header } from '@/components/Header';
 import { VehicleCard } from '@/components/VehicleCard';
 import { VehicleDetailsModal } from '@/components/VehicleDetailsModal';
+import { VehicleMap } from '@/components/VehicleMap';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, MapPin, Loader2 } from 'lucide-react';
+import { Search, MapPin, Loader2, Map, LayoutGrid } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 
@@ -25,7 +26,10 @@ export default function FarmerDashboard() {
   const [priceSort, setPriceSort] = useState('');
   const [availFilter, setAvailFilter] = useState('all');
   const [selected, setSelected] = useState<Vehicle | null>(null);
+  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
+  const handleSelectFromMap = useCallback((v: Vehicle) => setSelected(v), []);
   useEffect(() => {
     if (!user || user.role !== 'farmer') navigate('/login');
   }, [user]);
@@ -64,12 +68,23 @@ export default function FarmerDashboard() {
           </div>
           <Button variant="outline" onClick={() => {
             navigator.geolocation?.getCurrentPosition(
-              () => toast({ title: 'Location detected!' }),
+              (pos) => {
+                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                toast({ title: 'Location detected!' });
+              },
               () => toast({ title: 'Location error', variant: 'destructive' })
             );
           }}>
             <MapPin className="h-4 w-4 mr-2" />Detect Location
           </Button>
+          <div className="flex border rounded-lg overflow-hidden">
+            <Button variant={viewMode === 'grid' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('grid')}>
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+            <Button variant={viewMode === 'map' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('map')}>
+              <Map className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 mb-6">
@@ -96,14 +111,18 @@ export default function FarmerDashboard() {
           </Select>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.slice(0, 60).map((v, i) => (
-            <VehicleCard key={v.id} vehicle={v} onBookNow={setSelected} index={i} />
-          ))}
-        </div>
+        {viewMode === 'map' ? (
+          <VehicleMap vehicles={filtered.slice(0, 200)} onSelectVehicle={handleSelectFromMap} userLocation={userLocation} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.slice(0, 60).map((v, i) => (
+              <VehicleCard key={v.id} vehicle={v} onBookNow={setSelected} index={i} />
+            ))}
+          </div>
+        )}
 
-        {filtered.length === 0 && <div className="text-center py-20"><p className="text-muted-foreground text-lg">No vehicles found</p></div>}
-        {filtered.length > 60 && <p className="text-center text-muted-foreground mt-6">Showing 60 of {filtered.length} vehicles</p>}
+        {viewMode === 'grid' && filtered.length === 0 && <div className="text-center py-20"><p className="text-muted-foreground text-lg">No vehicles found</p></div>}
+        {viewMode === 'grid' && filtered.length > 60 && <p className="text-center text-muted-foreground mt-6">Showing 60 of {filtered.length} vehicles</p>}
       </main>
       <VehicleDetailsModal vehicle={selected} open={!!selected} onClose={() => setSelected(null)} onCall={handleCall} />
     </div>
