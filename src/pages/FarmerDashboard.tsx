@@ -112,7 +112,7 @@ export default function FarmerDashboard() {
         </div>
 
         {viewMode === 'map' ? (
-          <VehicleMap vehicles={filtered.slice(0, 200)} onSelectVehicle={handleSelectFromMap} userLocation={userLocation} />
+          <VehicleMap vehicles={filtered.slice(0, 500)} onSelectVehicle={handleSelectFromMap} userLocation={userLocation} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.slice(0, 60).map((v, i) => (
